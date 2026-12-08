@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#111927" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>信長の野望 - 戦国群雄伝</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 上部固定ヘッダー -->
+    <header class="top-header">
+      <div class="hdr-row-1">
+        <span id="hdr-date" class="hdr-date">1551年1月</span>
+        <span id="hdr-merchant" class="badge badge-gold">商人来訪</span>
+        <span id="hdr-ap" class="badge badge-ap">AP 13</span>
+        <button id="btn-system-menu" class="icon-btn" aria-label="セーブ・設定">💾</button>
+      </div>
+      <div id="hdr-daimyo" class="hdr-row-2">【尾張守護代(無官)】織田信長</div>
+    </header>
+
+    <!-- メイン戦略ビュー（下部タブで切替） -->
+    <main id="strategy-view"></main>
+
+    <!-- 8x8 合戦ビュー（合戦中のみ表示） -->
+    <section id="battle-view" style="display:none;"></section>
+
+    <!-- 下部固定5タブバー -->
+    <nav id="bottom-tab-bar" aria-label="メインナビゲーション">
+      <button class="tab-btn active" data-tab="map"><span class="t-ico">🗾</span><span>地図</span></button>
+      <button class="tab-btn" data-tab="provinces"><span class="t-ico">🏯</span><span>領国</span></button>
+      <button class="tab-btn" data-tab="officers"><span class="t-ico">⚔</span><span>武将</span></button>
+      <button class="tab-btn" data-tab="factions"><span class="t-ico">👑</span><span>勢力</span></button>
+      <button class="tab-btn" data-tab="turn"><span class="t-ico">▶</span><span>進行</span></button>
+    </nav>
+  </div>
+
+  <!-- ボトムシート & モーダル -->
+  <div id="sheet-backdrop" class="sheet-backdrop"></div>
+  <div id="bottom-sheet" class="bottom-sheet" role="dialog" aria-modal="true">
+    <div class="sheet-header">
+      <h2 id="sheet-title">コマンド</h2>
+      <button id="sheet-close-btn" class="icon-btn" aria-label="閉じる">✕</button>
+    </div>
+    <div id="sheet-body"></div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status"></div>
+
+  <script type="module" src="./js/ui.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

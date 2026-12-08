@@ -1,0 +1,25 @@
+{
+  "name": "信長の野望 - 戦国群雄伝",
+  "short_name": "信長の野望",
+  "description": "全国20か国・全武将収録 戦国戦略シミュレーションゲーム",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1620",
+  "theme_color": "#111927",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
