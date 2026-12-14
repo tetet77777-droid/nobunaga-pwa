@@ -1,9 +1,10 @@
-const CACHE_NAME = "nobunaga-pwa-v1";
+const CACHE_NAME = "nobunaga-pwa-v8";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/style.css",
+  "./assets/japan_relief.jpg",
   "./js/data.js",
   "./js/engine.js",
   "./js/storage.js",

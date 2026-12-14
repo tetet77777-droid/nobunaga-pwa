@@ -1,14 +1,16 @@
 // ============================================================
-// 信長の野望 - 戦国群雄伝 マスターデータ (NobunagaB.py 完全移植)
-// 全175武将・全20か国・全16勢力・全8官位
+// 信長の野望 - 戦国群雄伝 大志×天下創世 マスターデータ
+// 全267武将・全28か国（越中・飛騨・大和・紀伊・若狭・武蔵・上総安房・常陸追加）
 // ============================================================
 
+export const MAP_WIDTH = 1280;
+export const MAP_HEIGHT = 1024;
 export const MAX_CASTLE = 600;
 export const MAX_FORT = 5;
 export const BASE_MAX_MINE_LV = 30;
 export const BASE_MAX_PORT_LV = 30;
 export const BATTLE_SIZE = 8;
-export const MAX_ROUNDS = 14;
+export const MAX_KESSEN_TICKS = 32;
 
 export const MAP_TYPE_NAMES = {
   mountain: "山岳要害戦",
@@ -16,6 +18,501 @@ export const MAP_TYPE_NAMES = {
   coast: "海城湾岸戦",
   fortress: "惣構迷宮戦",
   plain: "広域野戦場",
+};
+
+export const UNIT_TYPE_LIST = ["足軽", "騎馬", "鉄砲", "鉄騎"];
+
+export const TAISHI_TACTICS = [
+  {
+    "id": "breakthrough",
+    "name": "中央突破",
+    "icon": "⚔",
+    "beats": "encircle",
+    "atkMult": 1.22,
+    "defMult": 0.92,
+    "shootMult": 1.0,
+    "flankBonus": 1.15,
+    "desc": "中軍・先鋒が中央から敵本陣へ一斉突撃（鶴翼包囲を突き崩す）"
+  },
+  {
+    "id": "encircle",
+    "name": "鶴翼包囲",
+    "icon": "🦅",
+    "beats": "fortify",
+    "atkMult": 1.1,
+    "defMult": 1.02,
+    "shootMult": 1.05,
+    "flankBonus": 1.38,
+    "desc": "左右両翼が大きく展開して敵を挟撃（鉄壁堅守を包囲して崩す）"
+  },
+  {
+    "id": "ambush",
+    "name": "釣り野伏せ",
+    "icon": "🌲",
+    "beats": "breakthrough",
+    "atkMult": 1.14,
+    "defMult": 1.05,
+    "shootMult": 1.05,
+    "flankBonus": 1.35,
+    "desc": "先鋒が誘い込み伏兵隊が側面から奇襲・混乱（中央突破に強い）"
+  },
+  {
+    "id": "volley",
+    "name": "鉄砲斉射",
+    "icon": "🔫",
+    "beats": "ambush",
+    "atkMult": 0.96,
+    "defMult": 1.08,
+    "shootMult": 1.34,
+    "flankBonus": 1.1,
+    "desc": "前衛が足止めし鉄砲・鉄騎が一斉射撃（釣り野伏せを遠距離撃破）"
+  },
+  {
+    "id": "fortify",
+    "name": "鉄壁堅守",
+    "icon": "🛡",
+    "beats": "volley",
+    "atkMult": 0.94,
+    "defMult": 1.28,
+    "shootMult": 1.1,
+    "flankBonus": 1.05,
+    "desc": "方円陣形で敵の猛攻を受け止め戦法ゲージを急速蓄積（射撃に強い）"
+  }
+];
+
+export const CASTLE_TOWN_BUILDINGS = [
+  {
+    "id": "paddy",
+    "name": "水田",
+    "icon": "🌾",
+    "maxLv": 3,
+    "costGold": 240,
+    "adjTarget": [
+      "paddy"
+    ],
+    "adjLabel": "水田隣接:収穫+35%",
+    "desc": "秋収・麦秋の兵糧生産UP＆人口増加加速"
+  },
+  {
+    "id": "town",
+    "name": "町並",
+    "icon": "🏮",
+    "maxLv": 3,
+    "costGold": 260,
+    "adjTarget": [
+      "town",
+      "nanban"
+    ],
+    "adjLabel": "町並/南蛮隣接:金収+25%",
+    "desc": "毎月の商業金収入UP＆町発展"
+  },
+  {
+    "id": "smith",
+    "name": "鍛冶屋",
+    "icon": "⚒",
+    "maxLv": 3,
+    "costGold": 340,
+    "adjTarget": [
+      "town",
+      "nanban"
+    ],
+    "adjLabel": "町並隣接:鉄砲生産+30%",
+    "desc": "毎月 鉄砲+18/Lv・Lv2以上で 大筒+2/Lv 生産"
+  },
+  {
+    "id": "ranch",
+    "name": "牧場",
+    "icon": "🐎",
+    "maxLv": 3,
+    "costGold": 320,
+    "adjTarget": [
+      "paddy"
+    ],
+    "adjLabel": "水田隣接:軍馬生産+30%",
+    "desc": "毎月 軍馬+18/Lv 生産（騎馬隊・騎馬鉄砲隊の装備）"
+  },
+  {
+    "id": "barracks",
+    "name": "兵舎",
+    "icon": "🏯",
+    "maxLv": 3,
+    "costGold": 350,
+    "adjTarget": [
+      "smith",
+      "ranch"
+    ],
+    "adjLabel": "鍛冶/牧場隣接:武装+2/Lv",
+    "desc": "毎月 自動募兵+35/Lv・練度+3/Lv"
+  },
+  {
+    "id": "temple",
+    "name": "寺社",
+    "icon": "⛩",
+    "maxLv": 3,
+    "costGold": 300,
+    "adjTarget": [
+      "town"
+    ],
+    "adjLabel": "町並隣接:文化+1/Lv",
+    "desc": "毎月 民忠+3/Lv・文化+2/Lv・威信+10/Lv"
+  },
+  {
+    "id": "nanban",
+    "name": "南蛮館",
+    "icon": "⛵",
+    "maxLv": 3,
+    "costGold": 480,
+    "adjTarget": [
+      "town"
+    ],
+    "adjLabel": "町並隣接:貿易金+30%",
+    "desc": "毎月 鉄砲+12/Lv・大筒+3/Lv・文化+3/Lv・金+50/Lv"
+  }
+];
+
+export const CASTLE_KEEP_TIERS = [
+  {
+    "tier": 1,
+    "name": "砦",
+    "minDef": 0,
+    "slots": 8,
+    "upgCost": 450,
+    "nextDef": 150
+  },
+  {
+    "tier": 2,
+    "name": "平城",
+    "minDef": 150,
+    "slots": 12,
+    "upgCost": 850,
+    "nextDef": 260
+  },
+  {
+    "tier": 3,
+    "name": "平山城",
+    "minDef": 260,
+    "slots": 14,
+    "upgCost": 1450,
+    "nextDef": 360
+  },
+  {
+    "tier": 4,
+    "name": "巨城天守",
+    "minDef": 360,
+    "slots": 16,
+    "upgCost": 0,
+    "nextDef": 600
+  }
+];
+
+export const OFFICER_RANKS = [
+  {
+    "id": 0,
+    "name": "組頭",
+    "reqMerit": 0,
+    "devMult": 1.0,
+    "atkBonus": 0.0
+  },
+  {
+    "id": 1,
+    "name": "足軽大将",
+    "reqMerit": 50,
+    "devMult": 1.12,
+    "atkBonus": 0.04
+  },
+  {
+    "id": 2,
+    "name": "侍大将",
+    "reqMerit": 150,
+    "devMult": 1.25,
+    "atkBonus": 0.08
+  },
+  {
+    "id": 3,
+    "name": "部将",
+    "reqMerit": 320,
+    "devMult": 1.4,
+    "atkBonus": 0.12
+  },
+  {
+    "id": 4,
+    "name": "家老",
+    "reqMerit": 600,
+    "devMult": 1.58,
+    "atkBonus": 0.16
+  },
+  {
+    "id": 5,
+    "name": "宿老",
+    "reqMerit": 1000,
+    "devMult": 1.8,
+    "atkBonus": 0.22
+  }
+];
+
+export const SHINSEI_POLICIES = [
+  {
+    "id": "seido",
+    "name": "制度改新",
+    "maxLv": 3,
+    "reqLands": 1,
+    "enactCost": [
+      350,
+      700,
+      1200
+    ],
+    "upkeep": [
+      45,
+      95,
+      160
+    ],
+    "prestige": [
+      20,
+      45,
+      80
+    ],
+    "desc": "労力(AP)上限 +2/Lv・全領国の自主内政効率 +15%/Lv"
+  },
+  {
+    "id": "sairyo",
+    "name": "裁量権委譲",
+    "maxLv": 3,
+    "reqLands": 1,
+    "enactCost": [
+      300,
+      650,
+      1100
+    ],
+    "upkeep": [
+      40,
+      85,
+      145
+    ],
+    "prestige": [
+      15,
+      35,
+      65
+    ],
+    "desc": "城主・代官の自主開発力 +30%/Lv・家臣の具申効果 +25%/Lv"
+  },
+  {
+    "id": "rakuichi",
+    "name": "楽市楽座",
+    "maxLv": 3,
+    "reqLands": 1,
+    "enactCost": [
+      400,
+      800,
+      1400
+    ],
+    "upkeep": [
+      50,
+      100,
+      170
+    ],
+    "prestige": [
+      25,
+      55,
+      95
+    ],
+    "desc": "商業税収 +20%/Lv・毎月の商業＆文化自然成長ボーナス"
+  },
+  {
+    "id": "heino",
+    "name": "兵農分離",
+    "maxLv": 3,
+    "reqLands": 2,
+    "enactCost": [
+      450,
+      900,
+      1500
+    ],
+    "upkeep": [
+      60,
+      120,
+      200
+    ],
+    "prestige": [
+      25,
+      55,
+      90
+    ],
+    "desc": "徴兵時の民忠低下半減・毎月の全領国練度＆武装自動向上"
+  },
+  {
+    "id": "teppo",
+    "name": "鉄砲伝来",
+    "maxLv": 3,
+    "reqLands": 1,
+    "enactCost": [
+      450,
+      850,
+      1400
+    ],
+    "upkeep": [
+      55,
+      110,
+      180
+    ],
+    "prestige": [
+      20,
+      45,
+      80
+    ],
+    "desc": "鉄砲・鉄騎の徴兵費割引・会戦の射撃威力 +14%/Lv"
+  },
+  {
+    "id": "horoshu",
+    "name": "母衣衆結成",
+    "maxLv": 3,
+    "reqLands": 2,
+    "enactCost": [
+      450,
+      900,
+      1500
+    ],
+    "upkeep": [
+      55,
+      115,
+      190
+    ],
+    "prestige": [
+      25,
+      55,
+      95
+    ],
+    "desc": "会戦での突撃＆戦法奥義威力 +15%/Lv・毎刻士気回復増"
+  },
+  {
+    "id": "kangai",
+    "name": "灌漑整備",
+    "maxLv": 3,
+    "reqLands": 1,
+    "enactCost": [
+      350,
+      700,
+      1200
+    ],
+    "upkeep": [
+      40,
+      80,
+      130
+    ],
+    "prestige": [
+      15,
+      35,
+      60
+    ],
+    "desc": "秋収年貢米 +20%/Lv・人口増加加速・梅雨水害の被害半減"
+  },
+  {
+    "id": "tenkafubu",
+    "name": "天下布武（織田固有）",
+    "maxLv": 3,
+    "reqLands": 3,
+    "enactCost": [
+      800,
+      1500,
+      2400
+    ],
+    "upkeep": [
+      120,
+      220,
+      350
+    ],
+    "prestige": [
+      90,
+      180,
+      300
+    ],
+    "desc": "威信大幅UP・全軍攻撃 +12%/Lv・会戦勝利時の威風発生を強力化！"
+  }
+];
+
+export const TACTICAL_SKILLS = {
+  "sandan": {
+    "id": "sandan",
+    "name": "三段撃ち・鉄砲斉射",
+    "desc": "射程1〜3の敵に防御貫通の連続銃撃（威力1.45倍＋士気-25）",
+    "costMorale": 45,
+    "range": 3,
+    "officers": [
+      "織田信長",
+      "雑賀孫市",
+      "鈴木重朝",
+      "滝川一益",
+      "明智光秀",
+      "下間頼廉",
+      "九鬼嘉隆"
+    ]
+  },
+  "akazonae": {
+    "id": "akazonae",
+    "name": "赤備え・疾風猛突撃",
+    "desc": "隣接敵に反撃半減の超猛突撃（威力1.55倍＋高確率混乱＋士気-25）",
+    "costMorale": 45,
+    "range": 1,
+    "officers": [
+      "武田晴信",
+      "山県昌景",
+      "馬場信春",
+      "本多忠勝",
+      "井伊直政",
+      "柴田勝家",
+      "前田利家",
+      "前田慶次",
+      "北条綱成",
+      "加藤清正",
+      "福島正則",
+      "島左近"
+    ]
+  },
+  "kurumagakari": {
+    "id": "kurumagakari",
+    "name": "車懸り・八方薙ぎ",
+    "desc": "周囲1マスの全敵部隊を同時に強襲し、自隊士気を回復",
+    "costMorale": 45,
+    "range": 1,
+    "officers": [
+      "長尾景虎",
+      "柿崎景家",
+      "上泉信綱",
+      "長野業正",
+      "足利義輝",
+      "真柄直隆",
+      "鬼小島弥太郎",
+      "北畠具教"
+    ]
+  },
+  "shinsan": {
+    "id": "shinsan",
+    "name": "十面埋伏・神算鬼謀",
+    "desc": "射程1〜2の敵を奇襲包囲し大損害＋100%混乱＋士気-35",
+    "costMorale": 45,
+    "range": 2,
+    "officers": [
+      "竹中半兵衛",
+      "黒田官兵衛",
+      "真田昌幸",
+      "真田幸隆",
+      "山本勘助",
+      "太原雪斎",
+      "松永久秀",
+      "百地三太夫",
+      "服部半蔵",
+      "風魔小太郎",
+      "斎藤道三",
+      "宇佐美定満"
+    ]
+  },
+  "kobu": {
+    "id": "kobu",
+    "name": "軍配鼓舞・鉄壁再編",
+    "desc": "自軍全生存部隊の士気+22＆自隊の負傷兵を一部復帰",
+    "costMorale": 40,
+    "range": 0,
+    "officers": []
+  }
 };
 
 export const COURT_RANKS = [
@@ -86,7 +583,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 18,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "柴田勝家": {
     "統率": 92,
@@ -96,7 +594,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 94,
     "age": 30,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "木下藤吉郎": {
     "統率": 94,
@@ -106,7 +605,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 30,
     "age": 15,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "前田利家": {
     "統率": 88,
@@ -116,7 +616,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 14,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "丹羽長秀": {
     "統率": 86,
@@ -126,7 +627,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 17,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "滝川一益": {
     "統率": 90,
@@ -136,7 +638,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 27,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "池田恒興": {
     "統率": 82,
@@ -146,7 +649,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 80,
     "age": 16,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "佐々成政": {
     "統率": 86,
@@ -156,7 +660,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 90,
     "age": 16,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "林秀貞": {
     "統率": 72,
@@ -166,7 +671,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 30,
     "age": 39,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "佐久間信盛": {
     "統率": 80,
@@ -176,7 +682,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 24,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "森可成": {
     "統率": 84,
@@ -186,7 +693,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 29,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "織田信行": {
     "統率": 74,
@@ -196,7 +704,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 16,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "村井貞勝": {
     "統率": 70,
@@ -206,7 +715,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 20,
     "age": 24,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "本願寺顕如": {
     "統率": 92,
@@ -216,7 +726,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 40,
     "age": 19,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "下間頼廉": {
     "統率": 93,
@@ -226,7 +737,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 15,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "雑賀孫市": {
     "統率": 92,
@@ -236,7 +748,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 18,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "本願寺教如": {
     "統率": 84,
@@ -246,7 +759,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 14,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "下間頼龍": {
     "統率": 82,
@@ -256,7 +770,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 20,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "土橋守重": {
     "統率": 83,
@@ -266,7 +781,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 28,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "鈴木重朝": {
     "統率": 85,
@@ -276,7 +792,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 20,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "狐島吉次": {
     "統率": 78,
@@ -286,7 +803,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 25,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "下間頼照": {
     "統率": 85,
@@ -296,7 +814,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 35,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "七里頼周": {
     "統率": 82,
@@ -306,7 +825,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 34,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "杉浦玄任": {
     "統率": 84,
@@ -316,7 +836,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 80,
     "age": 38,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "下間頼純": {
     "統率": 78,
@@ -326,7 +847,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 32,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "超勝寺実顕": {
     "統率": 76,
@@ -336,7 +858,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 42,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "鏑木頼信": {
     "統率": 80,
@@ -346,7 +869,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 36,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "宇津呂丹後": {
     "統率": 77,
@@ -356,7 +880,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 40,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "足利義輝": {
     "統率": 88,
@@ -366,7 +891,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 16,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "細川藤孝": {
     "統率": 84,
@@ -376,7 +902,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 35,
     "age": 18,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "三好長慶": {
     "統率": 94,
@@ -386,7 +913,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 30,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "松永久秀": {
     "統率": 88,
@@ -396,7 +924,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 42,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "十河一存": {
     "統率": 90,
@@ -406,7 +935,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 96,
     "age": 20,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "三好義賢": {
     "統率": 88,
@@ -416,7 +946,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 25,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "安宅冬康": {
     "統率": 84,
@@ -426,7 +957,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 24,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "和田惟政": {
     "統率": 82,
@@ -436,7 +968,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 22,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "荒木村重": {
     "統率": 85,
@@ -446,7 +979,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 17,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "高山右近": {
     "統率": 86,
@@ -456,7 +990,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 14,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "今井宗久": {
     "統率": 75,
@@ -466,7 +1001,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 25,
     "age": 32,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "千利休": {
     "統率": 68,
@@ -476,7 +1012,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 20,
     "age": 30,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "津田宗及": {
     "統率": 72,
@@ -486,7 +1023,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 22,
     "age": 28,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "小西隆佐": {
     "統率": 74,
@@ -496,7 +1034,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 30,
     "age": 31,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "納屋助左衛門": {
     "統率": 70,
@@ -506,7 +1045,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 26,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "日比屋了珪": {
     "統率": 68,
@@ -516,7 +1056,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 25,
     "age": 35,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "松浦隆信": {
     "統率": 84,
@@ -526,7 +1067,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 23,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "百地三太夫": {
     "統率": 90,
@@ -536,7 +1078,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 40,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "服部半蔵": {
     "統率": 89,
@@ -546,7 +1089,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 15,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "藤林長門守": {
     "統率": 87,
@@ -556,7 +1100,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 38,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "滝野吉政": {
     "統率": 83,
@@ -566,7 +1111,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 32,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "植田光次": {
     "統率": 82,
@@ -576,7 +1122,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 29,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "望月出雲守": {
     "統率": 80,
@@ -586,7 +1133,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 62,
     "age": 36,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "伴長信": {
     "統率": 79,
@@ -596,7 +1144,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 30,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "浅井久政": {
     "統率": 76,
@@ -606,7 +1155,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 40,
     "age": 26,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "浅井長政": {
     "統率": 91,
@@ -616,7 +1166,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 85,
     "age": 14,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "磯野員昌": {
     "統率": 88,
@@ -626,7 +1177,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 90,
     "age": 28,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "遠藤直経": {
     "統率": 83,
@@ -636,7 +1188,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 21,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "赤尾清綱": {
     "統率": 82,
@@ -646,7 +1199,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 37,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "海北綱親": {
     "統率": 85,
@@ -656,7 +1210,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 41,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "雨森清貞": {
     "統率": 84,
@@ -666,7 +1221,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 39,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "阿閉貞征": {
     "統率": 78,
@@ -676,7 +1232,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 24,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "宮部継潤": {
     "統率": 83,
@@ -686,7 +1243,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 24,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "蒲生賢秀": {
     "統率": 82,
@@ -696,7 +1254,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 18,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北畠具教": {
     "統率": 85,
@@ -706,7 +1265,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 24,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "鳥屋尾満栄": {
     "統率": 80,
@@ -716,7 +1276,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 33,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "九鬼嘉隆": {
     "統率": 90,
@@ -726,7 +1287,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 15,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "長野具藤": {
     "統率": 76,
@@ -736,7 +1298,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 18,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "神戸具盛": {
     "統率": 78,
@@ -746,7 +1309,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 28,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "木造具政": {
     "統率": 77,
@@ -756,7 +1320,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 52,
     "age": 22,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "関盛信": {
     "統率": 79,
@@ -766,7 +1331,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 62,
     "age": 25,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "朝倉宗滴": {
     "統率": 97,
@@ -776,7 +1342,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 75,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "朝倉義景": {
     "統率": 78,
@@ -786,7 +1353,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 30,
     "age": 19,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "朝倉景健": {
     "統率": 84,
@@ -796,7 +1364,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 16,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "真柄直隆": {
     "統率": 80,
@@ -806,7 +1375,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 98,
     "age": 22,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "山崎吉家": {
     "統率": 85,
@@ -816,7 +1386,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 38,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "朝倉景鏡": {
     "統率": 79,
@@ -826,7 +1397,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 26,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "前波吉継": {
     "統率": 76,
@@ -836,7 +1408,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 28,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "河合吉統": {
     "統率": 78,
@@ -846,7 +1419,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 31,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "富田長繁": {
     "統率": 84,
@@ -856,7 +1430,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 16,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "斎藤道三": {
     "統率": 96,
@@ -866,7 +1441,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 58,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "斎藤義龍": {
     "統率": 89,
@@ -876,7 +1452,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 82,
     "age": 25,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "竹中半兵衛": {
     "統率": 95,
@@ -886,7 +1463,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 15,
     "age": 15,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "明智光秀": {
     "統率": 94,
@@ -896,7 +1474,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 24,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "稲葉一鉄": {
     "統率": 85,
@@ -906,7 +1485,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 36,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "安藤守就": {
     "統率": 83,
@@ -916,7 +1496,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 48,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "氏家卜全": {
     "統率": 84,
@@ -926,7 +1507,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 39,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "長井道利": {
     "統率": 82,
@@ -936,7 +1518,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 42,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "日根野弘就": {
     "統率": 83,
@@ -946,7 +1529,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 34,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "不破光治": {
     "統率": 80,
@@ -956,7 +1540,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 28,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "松平広忠": {
     "統率": 82,
@@ -966,7 +1551,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 26,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "竹千代": {
     "統率": 97,
@@ -976,7 +1562,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 14,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "本多忠勝": {
     "統率": 94,
@@ -986,7 +1573,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 95,
     "age": 14,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "酒井忠次": {
     "統率": 90,
@@ -996,7 +1584,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 25,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "榊原康政": {
     "統率": 91,
@@ -1006,7 +1595,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 14,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "井伊直政": {
     "統率": 92,
@@ -1016,7 +1606,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 14,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "鳥居元忠": {
     "統率": 85,
@@ -1026,7 +1617,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 15,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "大久保忠世": {
     "統率": 86,
@@ -1036,7 +1628,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 20,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "石川数正": {
     "統率": 82,
@@ -1046,7 +1639,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 19,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "渡辺守綱": {
     "統率": 83,
@@ -1056,7 +1650,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 16,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "今川義元": {
     "統率": 93,
@@ -1066,7 +1661,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 62,
     "age": 33,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "太原雪斎": {
     "統率": 96,
@@ -1076,7 +1672,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 25,
     "age": 56,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "朝比奈泰朝": {
     "統率": 88,
@@ -1086,7 +1683,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 32,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "岡部元信": {
     "統率": 87,
@@ -1096,7 +1694,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 85,
     "age": 30,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "鵜殿長照": {
     "統率": 83,
@@ -1106,7 +1705,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 28,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "井伊直盛": {
     "統率": 81,
@@ -1116,7 +1716,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 45,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "飯尾連龍": {
     "統率": 80,
@@ -1126,7 +1727,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 31,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "天野景貫": {
     "統率": 79,
@@ -1136,7 +1738,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 35,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "今川氏真": {
     "統率": 68,
@@ -1146,7 +1749,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 25,
     "age": 14,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 60
   },
   "庵原忠胤": {
     "統率": 85,
@@ -1156,7 +1760,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 34,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "葛山氏元": {
     "統率": 78,
@@ -1166,7 +1771,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 32,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "瀬名氏俊": {
     "統率": 77,
@@ -1176,7 +1782,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 30,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "畠山義総": {
     "統率": 86,
@@ -1186,7 +1793,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 60,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "遊佐続光": {
     "統率": 80,
@@ -1196,7 +1804,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 35,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "温井総貞": {
     "統率": 82,
@@ -1206,7 +1815,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 42,
     "lifespan": 101,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "長続連": {
     "統率": 85,
@@ -1216,7 +1826,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 36,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "神保長職": {
     "統率": 84,
@@ -1226,7 +1837,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 66,
     "age": 38,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "椎名康胤": {
     "統率": 81,
@@ -1236,7 +1848,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 64,
     "age": 34,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "三宅総広": {
     "統率": 78,
@@ -1246,7 +1859,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 30,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "武田晴信": {
     "統率": 100,
@@ -1256,7 +1870,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 31,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "武田信繁": {
     "統率": 94,
@@ -1266,7 +1881,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 27,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "山本勘助": {
     "統率": 90,
@@ -1276,7 +1892,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 52,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "山県昌景": {
     "統率": 96,
@@ -1286,7 +1903,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 94,
     "age": 23,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "馬場信春": {
     "統率": 94,
@@ -1296,7 +1914,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 37,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "高坂昌信": {
     "統率": 93,
@@ -1306,7 +1925,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 25,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "真田幸隆": {
     "統率": 90,
@@ -1316,7 +1936,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 39,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "内藤昌豊": {
     "統率": 91,
@@ -1326,7 +1947,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 30,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "秋山信友": {
     "統率": 87,
@@ -1336,7 +1958,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 25,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "板垣信方": {
     "統率": 89,
@@ -1346,7 +1969,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 52,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "飯富虎昌": {
     "統率": 91,
@@ -1356,7 +1980,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 48,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "小山田信茂": {
     "統率": 84,
@@ -1366,7 +1991,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 22,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "甘利虎泰": {
     "統率": 89,
@@ -1376,7 +2002,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 90,
     "age": 50,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "穴山信君": {
     "統率": 83,
@@ -1386,7 +2013,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 48,
     "age": 18,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "保科正俊": {
     "統率": 88,
@@ -1396,7 +2024,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 41,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "木曾義康": {
     "統率": 82,
@@ -1406,7 +2035,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 62,
     "age": 38,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "村上義清": {
     "統率": 91,
@@ -1416,7 +2046,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 90,
     "age": 51,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "小笠原長時": {
     "統率": 82,
@@ -1426,7 +2057,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 38,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "真田信綱": {
     "統率": 87,
@@ -1436,7 +2068,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 90,
     "age": 15,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "多田満頼": {
     "統率": 84,
@@ -1446,7 +2079,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 85,
     "age": 46,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "原虎胤": {
     "統率": 88,
@@ -1456,7 +2090,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 55,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "横田高松": {
     "統率": 86,
@@ -1466,7 +2101,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 62,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "小幡憲重": {
     "統率": 85,
@@ -1476,7 +2112,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 35,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "北条氏康": {
     "統率": 98,
@@ -1486,7 +2123,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 37,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "北条綱成": {
     "統率": 96,
@@ -1496,7 +2134,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 95,
     "age": 37,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北条幻庵": {
     "統率": 80,
@@ -1506,7 +2145,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 25,
     "age": 59,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "松田憲秀": {
     "統率": 82,
@@ -1516,7 +2156,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 32,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "笠原康勝": {
     "統率": 83,
@@ -1526,7 +2167,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 72,
     "age": 28,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "北条氏政": {
     "統率": 85,
@@ -1536,7 +2178,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 52,
     "age": 14,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北条氏照": {
     "統率": 90,
@@ -1546,7 +2189,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 14,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北条氏邦": {
     "統率": 88,
@@ -1556,7 +2200,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 82,
     "age": 14,
     "lifespan": 90,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北条氏規": {
     "統率": 87,
@@ -1566,7 +2211,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 60,
     "age": 14,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "大道寺政繁": {
     "統率": 84,
@@ -1576,7 +2222,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 58,
     "age": 19,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "風魔小太郎": {
     "統率": 86,
@@ -1586,7 +2233,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 28,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "成田長泰": {
     "統率": 82,
@@ -1596,7 +2244,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 42,
     "lifespan": 98,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "長野業正": {
     "統率": 95,
@@ -1606,7 +2255,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 75,
     "age": 61,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "上泉信綱": {
     "統率": 90,
@@ -1616,7 +2266,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 85,
     "age": 44,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "長野業盛": {
     "統率": 84,
@@ -1626,7 +2277,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 78,
     "age": 16,
     "lifespan": 88,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "小幡信貞": {
     "統率": 85,
@@ -1636,7 +2288,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 80,
     "age": 24,
     "lifespan": 95,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "由良成繁": {
     "統率": 84,
@@ -1646,7 +2299,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 46,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "長尾憲景": {
     "統率": 81,
@@ -1656,7 +2310,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 40,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "疋田景兼": {
     "統率": 82,
@@ -1666,7 +2321,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 25,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "長尾景虎": {
     "統率": 100,
@@ -1676,7 +2332,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 22,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "直江景綱": {
     "統率": 88,
@@ -1686,7 +2343,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 43,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "柿崎景家": {
     "統率": 93,
@@ -1696,7 +2354,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 97,
     "age": 39,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "宇佐美定満": {
     "統率": 92,
@@ -1706,7 +2365,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 40,
     "age": 63,
     "lifespan": 93,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "斎藤朝信": {
     "統率": 90,
@@ -1716,7 +2376,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 74,
     "age": 25,
     "lifespan": 85,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "本庄繁長": {
     "統率": 91,
@@ -1726,7 +2387,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 88,
     "age": 14,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "北条高広": {
     "統率": 86,
@@ -1736,7 +2398,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 35,
     "lifespan": 92,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "新発田長敦": {
     "統率": 85,
@@ -1746,7 +2409,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 76,
     "age": 16,
     "lifespan": 96,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "色部勝長": {
     "統率": 86,
@@ -1756,7 +2420,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 80,
     "age": 45,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "中条藤資": {
     "統率": 85,
@@ -1766,7 +2431,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 85,
     "age": 52,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "甘粕景持": {
     "統率": 88,
@@ -1776,7 +2442,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 82,
     "age": 26,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "鬼小島弥太郎": {
     "統率": 82,
@@ -1786,7 +2453,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 98,
     "age": 25,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 180
   },
   "真田昌幸": {
     "統率": 96,
@@ -1796,7 +2464,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 50,
     "age": 14,
     "lifespan": 89,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "黒田官兵衛": {
     "統率": 93,
@@ -1806,7 +2475,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 35,
     "age": 14,
     "lifespan": 105,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "島左近": {
     "統率": 93,
@@ -1816,7 +2486,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 86,
     "age": 15,
     "lifespan": 100,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "藤堂高虎": {
     "統率": 90,
@@ -1826,7 +2497,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 70,
     "age": 14,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "前田慶次": {
     "統率": 86,
@@ -1836,7 +2508,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 98,
     "age": 18,
     "lifespan": 102,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "蒲生氏郷": {
     "統率": 94,
@@ -1846,7 +2519,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 84,
     "age": 14,
     "lifespan": 103,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "堀秀政": {
     "統率": 91,
@@ -1856,7 +2530,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 68,
     "age": 14,
     "lifespan": 86,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "本多正信": {
     "統率": 75,
@@ -1866,7 +2541,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 20,
     "age": 14,
     "lifespan": 87,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "大谷吉継": {
     "統率": 92,
@@ -1876,7 +2552,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 14,
     "lifespan": 91,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "石田三成": {
     "統率": 84,
@@ -1886,7 +2563,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 45,
     "age": 14,
     "lifespan": 104,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "加藤清正": {
     "統率": 92,
@@ -1896,7 +2574,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 92,
     "age": 14,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 700
   },
   "福島正則": {
     "統率": 90,
@@ -1906,7 +2585,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 95,
     "age": 14,
     "lifespan": 97,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "山内一豊": {
     "統率": 82,
@@ -1916,7 +2596,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 55,
     "age": 14,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "筒井順慶": {
     "統率": 84,
@@ -1926,7 +2607,8 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 40,
     "age": 14,
     "lifespan": 94,
-    "alive": true
+    "alive": true,
+    "merit": 380
   },
   "直江兼続": {
     "統率": 92,
@@ -1936,18 +2618,912 @@ export const INITIAL_OFFICER_DB = {
     "蛮勇": 65,
     "age": 14,
     "lifespan": 99,
-    "alive": true
+    "alive": true,
+    "merit": 700
+  },
+  "小島職鎮": {
+    "統率": 82,
+    "武勇": 84,
+    "知略": 79,
+    "政道": 74,
+    "蛮勇": 76,
+    "age": 26,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "寺島職定": {
+    "統率": 79,
+    "武勇": 81,
+    "知略": 77,
+    "政道": 73,
+    "蛮勇": 72,
+    "age": 30,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "神保覚広": {
+    "統率": 78,
+    "武勇": 77,
+    "知略": 80,
+    "政道": 78,
+    "蛮勇": 60,
+    "age": 24,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "神保氏張": {
+    "統率": 81,
+    "武勇": 80,
+    "知略": 78,
+    "政道": 79,
+    "蛮勇": 65,
+    "age": 22,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 180
+  },
+  "土肥政繁": {
+    "統率": 80,
+    "武勇": 83,
+    "知略": 75,
+    "政道": 72,
+    "蛮勇": 78,
+    "age": 25,
+    "lifespan": 95,
+    "alive": true,
+    "merit": 60
+  },
+  "唐人親広": {
+    "統率": 76,
+    "武勇": 79,
+    "知略": 74,
+    "政道": 70,
+    "蛮勇": 74,
+    "age": 28,
+    "lifespan": 91,
+    "alive": true,
+    "merit": 60
+  },
+  "姉小路良頼": {
+    "統率": 84,
+    "武勇": 78,
+    "知略": 86,
+    "政道": 88,
+    "蛮勇": 48,
+    "age": 32,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "姉小路頼綱": {
+    "統率": 85,
+    "武勇": 83,
+    "知略": 85,
+    "政道": 82,
+    "蛮勇": 70,
+    "age": 14,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 380
+  },
+  "三木直頼": {
+    "統率": 83,
+    "武勇": 80,
+    "知略": 84,
+    "政道": 85,
+    "蛮勇": 55,
+    "age": 54,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 380
+  },
+  "広瀬宗域": {
+    "統率": 78,
+    "武勇": 82,
+    "知略": 76,
+    "政道": 72,
+    "蛮勇": 76,
+    "age": 29,
+    "lifespan": 93,
+    "alive": true,
+    "merit": 180
+  },
+  "江馬輝盛": {
+    "統率": 82,
+    "武勇": 87,
+    "知略": 73,
+    "政道": 70,
+    "蛮勇": 85,
+    "age": 17,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 180
+  },
+  "江馬時盛": {
+    "統率": 79,
+    "武勇": 76,
+    "知略": 80,
+    "政道": 81,
+    "蛮勇": 52,
+    "age": 42,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "内ヶ島氏理": {
+    "統率": 77,
+    "武勇": 78,
+    "知略": 79,
+    "政道": 80,
+    "蛮勇": 58,
+    "age": 24,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "塩屋秋貞": {
+    "統率": 76,
+    "武勇": 80,
+    "知略": 75,
+    "政道": 71,
+    "蛮勇": 74,
+    "age": 31,
+    "lifespan": 89,
+    "alive": true,
+    "merit": 60
+  },
+  "鈴木佐大夫": {
+    "統率": 89,
+    "武勇": 92,
+    "知略": 86,
+    "政道": 78,
+    "蛮勇": 84,
+    "age": 41,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 380
+  },
+  "岡吉正": {
+    "統率": 82,
+    "武勇": 88,
+    "知略": 76,
+    "政道": 68,
+    "蛮勇": 84,
+    "age": 26,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "的場源四郎": {
+    "統率": 80,
+    "武勇": 87,
+    "知略": 75,
+    "政道": 66,
+    "蛮勇": 85,
+    "age": 24,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "杉ノ坊明算": {
+    "統率": 83,
+    "武勇": 85,
+    "知略": 82,
+    "政道": 76,
+    "蛮勇": 78,
+    "age": 34,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "津田算長": {
+    "統率": 81,
+    "武勇": 86,
+    "知略": 84,
+    "政道": 75,
+    "蛮勇": 72,
+    "age": 45,
+    "lifespan": 95,
+    "alive": true,
+    "merit": 180
+  },
+  "湯川直光": {
+    "統率": 82,
+    "武勇": 84,
+    "知略": 78,
+    "政道": 76,
+    "蛮勇": 76,
+    "age": 36,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "松倉重信": {
+    "統率": 86,
+    "武勇": 85,
+    "知略": 86,
+    "政道": 84,
+    "蛮勇": 68,
+    "age": 18,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 380
+  },
+  "森好之": {
+    "統率": 81,
+    "武勇": 80,
+    "知略": 82,
+    "政道": 80,
+    "蛮勇": 62,
+    "age": 24,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "箸尾為綱": {
+    "統率": 79,
+    "武勇": 82,
+    "知略": 77,
+    "政道": 74,
+    "蛮勇": 74,
+    "age": 27,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "十市遠勝": {
+    "統率": 78,
+    "武勇": 77,
+    "知略": 79,
+    "政道": 78,
+    "蛮勇": 58,
+    "age": 33,
+    "lifespan": 89,
+    "alive": true,
+    "merit": 180
+  },
+  "柳生宗厳": {
+    "統率": 82,
+    "武勇": 99,
+    "知略": 86,
+    "政道": 75,
+    "蛮勇": 80,
+    "age": 25,
+    "lifespan": 98,
+    "alive": true,
+    "merit": 380
+  },
+  "宝蔵院胤栄": {
+    "統率": 78,
+    "武勇": 97,
+    "知略": 80,
+    "政道": 70,
+    "蛮勇": 84,
+    "age": 31,
+    "lifespan": 99,
+    "alive": true,
+    "merit": 180
+  },
+  "武田信豊": {
+    "統率": 83,
+    "武勇": 81,
+    "知略": 80,
+    "政道": 82,
+    "蛮勇": 64,
+    "age": 38,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "武田義統": {
+    "統率": 80,
+    "武勇": 78,
+    "知略": 79,
+    "政道": 81,
+    "蛮勇": 58,
+    "age": 26,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 180
+  },
+  "武田元明": {
+    "統率": 77,
+    "武勇": 76,
+    "知略": 75,
+    "政道": 76,
+    "蛮勇": 60,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 60
+  },
+  "逸見昌経": {
+    "統率": 84,
+    "武勇": 88,
+    "知略": 78,
+    "政道": 72,
+    "蛮勇": 86,
+    "age": 28,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "粟屋勝久": {
+    "統率": 82,
+    "武勇": 83,
+    "知略": 81,
+    "政道": 79,
+    "蛮勇": 70,
+    "age": 25,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "熊谷直之": {
+    "統率": 80,
+    "武勇": 82,
+    "知略": 78,
+    "政道": 76,
+    "蛮勇": 72,
+    "age": 22,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 180
+  },
+  "太田資正": {
+    "統率": 91,
+    "武勇": 89,
+    "知略": 92,
+    "政道": 82,
+    "蛮勇": 80,
+    "age": 30,
+    "lifespan": 95,
+    "alive": true,
+    "merit": 380
+  },
+  "太田氏資": {
+    "統率": 82,
+    "武勇": 86,
+    "知略": 76,
+    "政道": 75,
+    "蛮勇": 84,
+    "age": 15,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 180
+  },
+  "遠山綱景": {
+    "統率": 84,
+    "武勇": 83,
+    "知略": 82,
+    "政道": 84,
+    "蛮勇": 68,
+    "age": 39,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "富永直勝": {
+    "統率": 83,
+    "武勇": 87,
+    "知略": 76,
+    "政道": 74,
+    "蛮勇": 85,
+    "age": 34,
+    "lifespan": 87,
+    "alive": true,
+    "merit": 180
+  },
+  "上田朝直": {
+    "統率": 80,
+    "武勇": 81,
+    "知略": 79,
+    "政道": 80,
+    "蛮勇": 65,
+    "age": 36,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "千葉胤富": {
+    "統率": 79,
+    "武勇": 78,
+    "知略": 78,
+    "政道": 80,
+    "蛮勇": 60,
+    "age": 25,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "里見義堯": {
+    "統率": 92,
+    "武勇": 86,
+    "知略": 91,
+    "政道": 90,
+    "蛮勇": 68,
+    "age": 40,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 700
+  },
+  "里見義弘": {
+    "統率": 88,
+    "武勇": 87,
+    "知略": 84,
+    "政道": 82,
+    "蛮勇": 78,
+    "age": 22,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "正木時茂": {
+    "統率": 90,
+    "武勇": 96,
+    "知略": 78,
+    "政道": 72,
+    "蛮勇": 94,
+    "age": 38,
+    "lifespan": 89,
+    "alive": true,
+    "merit": 380
+  },
+  "正木時忠": {
+    "統率": 84,
+    "武勇": 86,
+    "知略": 80,
+    "政道": 76,
+    "蛮勇": 80,
+    "age": 31,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "正木憲時": {
+    "統率": 82,
+    "武勇": 89,
+    "知略": 74,
+    "政道": 68,
+    "蛮勇": 90,
+    "age": 18,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "酒井胤治": {
+    "統率": 80,
+    "武勇": 81,
+    "知略": 80,
+    "政道": 78,
+    "蛮勇": 66,
+    "age": 33,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "佐竹義昭": {
+    "統率": 89,
+    "武勇": 84,
+    "知略": 88,
+    "政道": 90,
+    "蛮勇": 64,
+    "age": 21,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 380
+  },
+  "佐竹義重": {
+    "統率": 93,
+    "武勇": 95,
+    "知略": 86,
+    "政道": 85,
+    "蛮勇": 90,
+    "age": 14,
+    "lifespan": 98,
+    "alive": true,
+    "merit": 700
+  },
+  "真壁氏幹": {
+    "統率": 85,
+    "武勇": 95,
+    "知略": 72,
+    "政道": 68,
+    "蛮勇": 95,
+    "age": 16,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 380
+  },
+  "江戸重通": {
+    "統率": 80,
+    "武勇": 79,
+    "知略": 81,
+    "政道": 80,
+    "蛮勇": 62,
+    "age": 22,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 180
+  },
+  "小野崎義昌": {
+    "統率": 79,
+    "武勇": 80,
+    "知略": 78,
+    "政道": 77,
+    "蛮勇": 66,
+    "age": 28,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "小貫頼久": {
+    "統率": 81,
+    "武勇": 78,
+    "知略": 85,
+    "政道": 86,
+    "蛮勇": 48,
+    "age": 24,
+    "lifespan": 95,
+    "alive": true,
+    "merit": 180
+  },
+  "織田信忠": {
+    "統率": 91,
+    "武勇": 87,
+    "知略": 86,
+    "政道": 88,
+    "蛮勇": 76,
+    "age": 14,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 380
+  },
+  "森蘭丸": {
+    "統率": 78,
+    "武勇": 82,
+    "知略": 85,
+    "政道": 84,
+    "蛮勇": 74,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "森長可": {
+    "統率": 88,
+    "武勇": 97,
+    "知略": 70,
+    "政道": 65,
+    "蛮勇": 97,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "河尻秀隆": {
+    "統率": 84,
+    "武勇": 85,
+    "知略": 78,
+    "政道": 76,
+    "蛮勇": 80,
+    "age": 25,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "蜂須賀小六": {
+    "統率": 83,
+    "武勇": 85,
+    "知略": 88,
+    "政道": 84,
+    "蛮勇": 72,
+    "age": 26,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 380
+  },
+  "前野長康": {
+    "統率": 80,
+    "武勇": 81,
+    "知略": 83,
+    "政道": 82,
+    "蛮勇": 64,
+    "age": 24,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "可児才蔵": {
+    "統率": 82,
+    "武勇": 95,
+    "知略": 72,
+    "政道": 64,
+    "蛮勇": 93,
+    "age": 14,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 180
+  },
+  "平手政秀": {
+    "統率": 76,
+    "武勇": 68,
+    "知略": 88,
+    "政道": 93,
+    "蛮勇": 30,
+    "age": 59,
+    "lifespan": 86,
+    "alive": true,
+    "merit": 380
+  },
+  "簗田政綱": {
+    "統率": 80,
+    "武勇": 79,
+    "知略": 87,
+    "政道": 78,
+    "蛮勇": 62,
+    "age": 22,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 180
+  },
+  "濃姫": {
+    "統率": 76,
+    "武勇": 74,
+    "知略": 89,
+    "政道": 88,
+    "蛮勇": 55,
+    "age": 17,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 180
+  },
+  "お市の方": {
+    "統率": 74,
+    "武勇": 68,
+    "知略": 86,
+    "政道": 90,
+    "蛮勇": 45,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "武田勝頼": {
+    "統率": 91,
+    "武勇": 94,
+    "知略": 80,
+    "政道": 78,
+    "蛮勇": 92,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "真田信之": {
+    "統率": 89,
+    "武勇": 83,
+    "知略": 91,
+    "政道": 95,
+    "蛮勇": 52,
+    "age": 14,
+    "lifespan": 105,
+    "alive": true,
+    "merit": 380
+  },
+  "真田幸村": {
+    "統率": 95,
+    "武勇": 99,
+    "知略": 93,
+    "政道": 78,
+    "蛮勇": 94,
+    "age": 14,
+    "lifespan": 92,
+    "alive": true,
+    "merit": 700
+  },
+  "出浦盛清": {
+    "統率": 84,
+    "武勇": 90,
+    "知略": 93,
+    "政道": 74,
+    "蛮勇": 76,
+    "age": 16,
+    "lifespan": 98,
+    "alive": true,
+    "merit": 380
+  },
+  "上杉景勝": {
+    "統率": 91,
+    "武勇": 88,
+    "知略": 84,
+    "政道": 88,
+    "蛮勇": 74,
+    "age": 14,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 380
+  },
+  "甘粕景継": {
+    "統率": 88,
+    "武勇": 91,
+    "知略": 82,
+    "政道": 78,
+    "蛮勇": 84,
+    "age": 14,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 380
+  },
+  "水原親憲": {
+    "統率": 87,
+    "武勇": 89,
+    "知略": 84,
+    "政道": 76,
+    "蛮勇": 82,
+    "age": 14,
+    "lifespan": 95,
+    "alive": true,
+    "merit": 380
+  },
+  "北条氏直": {
+    "統率": 84,
+    "武勇": 80,
+    "知略": 82,
+    "政道": 85,
+    "蛮勇": 58,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "多目元忠": {
+    "統率": 87,
+    "武勇": 86,
+    "知略": 85,
+    "政道": 80,
+    "蛮勇": 76,
+    "age": 38,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "甲斐姫": {
+    "統率": 84,
+    "武勇": 92,
+    "知略": 78,
+    "政道": 76,
+    "蛮勇": 88,
+    "age": 14,
+    "lifespan": 96,
+    "alive": true,
+    "merit": 180
+  },
+  "井伊直虎": {
+    "統率": 82,
+    "武勇": 74,
+    "知略": 88,
+    "政道": 92,
+    "蛮勇": 45,
+    "age": 18,
+    "lifespan": 90,
+    "alive": true,
+    "merit": 380
+  },
+  "大久保忠教": {
+    "統率": 80,
+    "武勇": 86,
+    "知略": 78,
+    "政道": 82,
+    "蛮勇": 84,
+    "age": 14,
+    "lifespan": 98,
+    "alive": true,
+    "merit": 180
+  },
+  "小松姫": {
+    "統率": 83,
+    "武勇": 88,
+    "知略": 84,
+    "政道": 85,
+    "蛮勇": 78,
+    "age": 14,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 180
+  },
+  "斎藤利三": {
+    "統率": 87,
+    "武勇": 86,
+    "知略": 88,
+    "政道": 85,
+    "蛮勇": 72,
+    "age": 18,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "明智秀満": {
+    "統率": 86,
+    "武勇": 88,
+    "知略": 85,
+    "政道": 82,
+    "蛮勇": 78,
+    "age": 16,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 380
+  },
+  "細川忠興": {
+    "統率": 87,
+    "武勇": 88,
+    "知略": 86,
+    "政道": 88,
+    "蛮勇": 76,
+    "age": 14,
+    "lifespan": 100,
+    "alive": true,
+    "merit": 380
+  },
+  "中川清秀": {
+    "統率": 84,
+    "武勇": 88,
+    "知略": 78,
+    "政道": 76,
+    "蛮勇": 86,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 180
+  },
+  "立花道雪": {
+    "統率": 96,
+    "武勇": 97,
+    "知略": 92,
+    "政道": 86,
+    "蛮勇": 88,
+    "age": 39,
+    "lifespan": 94,
+    "alive": true,
+    "merit": 700
+  },
+  "立花宗茂": {
+    "統率": 95,
+    "武勇": 98,
+    "知略": 88,
+    "政道": 86,
+    "蛮勇": 90,
+    "age": 14,
+    "lifespan": 99,
+    "alive": true,
+    "merit": 700
+  },
+  "高橋紹運": {
+    "統率": 93,
+    "武勇": 95,
+    "知略": 90,
+    "政道": 84,
+    "蛮勇": 90,
+    "age": 14,
+    "lifespan": 88,
+    "alive": true,
+    "merit": 700
   }
 };
 
 export const INITIAL_PROVINCES = {
   "1": {
     "name": "摂津",
+    "castle": "石山本願寺",
     "owner": "本願寺",
     "daimyo": "本願寺顕如",
     "adj": [
       2,
-      3
+      3,
+      24
     ],
     "kokudaka": 650,
     "town": 720,
@@ -1973,52 +3549,110 @@ export const INITIAL_PROVINCES = {
     "officers": [
       "本願寺顕如",
       "下間頼廉",
-      "雑賀孫市",
       "本願寺教如",
       "下間頼龍",
-      "土橋守重",
-      "鈴木重朝",
-      "狐島吉次"
+      "狐島吉次",
+      "中川清秀"
     ],
     "ronin": [
       "黒田官兵衛"
     ],
+    "lord": "本願寺顕如",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "smith",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 2
+      },
+      {
+        "type": "nanban",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      52,
-      325
+      224,
+      738
     ],
     "poly": [
       [
-        15,
-        275
+        276,
+        750
       ],
       [
-        62,
-        265
+        248,
+        688
       ],
       [
-        88,
-        325
+        216,
+        666
       ],
       [
-        72,
-        362
+        194,
+        674
       ],
       [
-        18,
-        350
+        172,
+        704
+      ],
+      [
+        156,
+        772
+      ],
+      [
+        198,
+        762
+      ],
+      [
+        224,
+        762
+      ],
+      [
+        234,
+        772
+      ],
+      [
+        272,
+        770
       ]
     ]
   },
   "2": {
     "name": "山城",
+    "castle": "二条御所",
     "owner": "足利",
     "daimyo": "足利義輝",
     "adj": [
       1,
-      3,
       4,
-      5
+      5,
+      24,
+      25
     ],
     "kokudaka": 620,
     "town": 680,
@@ -2051,51 +3685,89 @@ export const INITIAL_PROVINCES = {
       "安宅冬康",
       "和田惟政",
       "荒木村重",
-      "高山右近"
+      "高山右近",
+      "細川忠興"
     ],
-    "ronin": [
-      "島左近",
-      "筒井順慶"
+    "ronin": [],
+    "lord": "足利義輝",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "temple",
+        "lv": 2
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "center": [
-      98,
-      268
+      278,
+      678
     ],
     "poly": [
       [
-        62,
-        265
+        280,
+        594
       ],
       [
-        72,
-        212
+        244,
+        608
       ],
       [
-        120,
-        212
+        218,
+        666
       ],
       [
-        134,
-        280
+        248,
+        688
       ],
       [
-        112,
-        318
+        278,
+        748
       ],
       [
-        88,
-        325
+        312,
+        738
+      ],
+      [
+        322,
+        698
       ]
     ]
   },
   "3": {
     "name": "和泉",
+    "castle": "堺",
     "owner": "商人",
     "daimyo": "今井宗久",
     "adj": [
       1,
-      2,
-      4
+      23,
+      24
     ],
     "kokudaka": 420,
     "town": 950,
@@ -2128,46 +3800,86 @@ export const INITIAL_PROVINCES = {
       "松浦隆信"
     ],
     "ronin": [],
+    "lord": "今井宗久",
+    "control": 75,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "smith",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "nanban",
+        "lv": 2
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      62,
-      402
+      224,
+      804
     ],
     "poly": [
       [
-        35,
-        355
+        272,
+        772
       ],
       [
-        72,
-        362
+        234,
+        774
       ],
       [
-        88,
-        325
+        200,
+        824
       ],
       [
-        102,
-        402
+        168,
+        836
       ],
       [
-        84,
-        448
+        172,
+        856
       ],
       [
-        35,
-        425
+        256,
+        846
+      ],
+      [
+        278,
+        814
       ]
     ]
   },
   "4": {
     "name": "伊賀",
+    "castle": "伊賀上野",
     "owner": "百地",
     "daimyo": "百地三太夫",
     "adj": [
       2,
-      3,
       5,
-      6
+      6,
+      24
     ],
     "kokudaka": 320,
     "town": 260,
@@ -2200,35 +3912,72 @@ export const INITIAL_PROVINCES = {
       "伴長信"
     ],
     "ronin": [],
+    "lord": "百地三太夫",
+    "control": 75,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      126,
-      368
+      356,
+      748
     ],
     "poly": [
       [
-        88,
-        325
+        330,
+        704
       ],
       [
-        112,
-        318
+        322,
+        738
       ],
       [
-        148,
-        332
+        344,
+        788
       ],
       [
-        150,
-        404
+        362,
+        796
       ],
       [
-        102,
-        402
+        386,
+        772
+      ],
+      [
+        402,
+        722
       ]
     ]
   },
   "5": {
     "name": "近江",
+    "castle": "小谷城",
     "owner": "浅井",
     "daimyo": "浅井久政",
     "adj": [
@@ -2236,7 +3985,8 @@ export const INITIAL_PROVINCES = {
       4,
       6,
       7,
-      8
+      8,
+      25
     ],
     "kokudaka": 680,
     "town": 500,
@@ -2276,54 +4026,88 @@ export const INITIAL_PROVINCES = {
       "石田三成",
       "大谷吉継"
     ],
+    "lord": "浅井久政",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      166,
-      275
+      375,
+      643
     ],
     "poly": [
       [
-        120,
-        212
+        312,
+        584
       ],
       [
-        160,
-        196
+        284,
+        594
       ],
       [
-        200,
-        220
+        324,
+        700
       ],
       [
-        202,
-        300
+        402,
+        718
       ],
       [
-        178,
-        330
+        424,
+        646
       ],
       [
-        148,
-        332
+        406,
+        584
       ],
       [
-        112,
-        318
-      ],
-      [
-        134,
-        280
+        344,
+        596
       ]
     ]
   },
   "6": {
     "name": "伊勢",
+    "castle": "霧山御所",
     "owner": "北畠",
     "daimyo": "北畠具教",
     "adj": [
       4,
       5,
       8,
-      9
+      9,
+      23,
+      24
     ],
     "kokudaka": 500,
     "town": 420,
@@ -2358,53 +4142,108 @@ export const INITIAL_PROVINCES = {
     "ronin": [
       "蒲生氏郷"
     ],
+    "lord": "北畠具教",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      184,
-      415
+      425,
+      792
     ],
     "poly": [
       [
-        148,
-        332
+        420,
+        668
       ],
       [
-        178,
-        330
+        386,
+        776
       ],
       [
-        206,
-        326
+        364,
+        798
       ],
       [
-        204,
-        368
+        366,
+        836
       ],
       [
-        222,
-        425
+        396,
+        874
       ],
       [
-        184,
-        482
+        428,
+        858
       ],
       [
-        142,
-        458
+        484,
+        850
       ],
       [
-        150,
-        404
+        506,
+        828
+      ],
+      [
+        494,
+        804
+      ],
+      [
+        454,
+        798
+      ],
+      [
+        438,
+        784
+      ],
+      [
+        432,
+        758
+      ],
+      [
+        462,
+        692
       ]
     ]
   },
   "7": {
     "name": "越前",
+    "castle": "一乗谷城",
     "owner": "朝倉",
     "daimyo": "朝倉宗滴",
     "adj": [
       5,
       8,
-      12
+      12,
+      22,
+      25
     ],
     "kokudaka": 650,
     "town": 460,
@@ -2439,39 +4278,91 @@ export const INITIAL_PROVINCES = {
       "富田長繁"
     ],
     "ronin": [],
+    "lord": "朝倉宗滴",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      195,
-      168
+      386,
+      512
     ],
     "poly": [
       [
-        160,
-        196
+        488,
+        498
       ],
       [
-        164,
-        136
+        426,
+        488
       ],
       [
-        202,
-        120
+        390,
+        444
       ],
       [
-        248,
-        144
+        354,
+        468
       ],
       [
-        254,
-        185
+        334,
+        496
       ],
       [
-        200,
-        220
+        348,
+        558
+      ],
+      [
+        344,
+        594
+      ],
+      [
+        406,
+        582
+      ],
+      [
+        420,
+        566
+      ],
+      [
+        488,
+        532
       ]
     ]
   },
   "8": {
     "name": "美濃",
+    "castle": "稲葉山城",
     "owner": "斎藤",
     "daimyo": "斎藤道三",
     "adj": [
@@ -2480,13 +4371,12 @@ export const INITIAL_PROVINCES = {
       7,
       9,
       10,
-      12,
       14,
-      15
+      22
     ],
-    "kokudaka": 780,
+    "kokudaka": 760,
     "town": 540,
-    "pop": 92000,
+    "pop": 90000,
     "flood": 78,
     "loyalty": 80,
     "culture": 78,
@@ -2515,61 +4405,95 @@ export const INITIAL_PROVINCES = {
       "氏家卜全",
       "長井道利",
       "日根野弘就",
-      "不破光治"
+      "不破光治",
+      "斎藤利三",
+      "明智秀満"
     ],
     "ronin": [
       "堀秀政",
       "山内一豊"
     ],
+    "lord": "斎藤道三",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      260,
-      232
+      502,
+      600
     ],
     "poly": [
       [
-        200,
-        220
+        492,
+        534
       ],
       [
-        254,
-        185
+        420,
+        568
       ],
       [
-        288,
-        144
+        424,
+        644
       ],
       [
-        326,
-        146
+        468,
+        630
       ],
       [
-        324,
-        218
+        534,
+        634
       ],
       [
-        305,
-        275
+        552,
+        646
       ],
       [
-        265,
-        300
+        608,
+        624
       ],
       [
-        206,
-        326
+        606,
+        556
       ],
       [
-        178,
-        330
-      ],
-      [
-        202,
-        300
+        520,
+        548
       ]
     ]
   },
   "9": {
     "name": "尾張",
+    "castle": "清洲城",
     "owner": "織田",
     "daimyo": "織田信長",
     "adj": [
@@ -2577,25 +4501,25 @@ export const INITIAL_PROVINCES = {
       8,
       10
     ],
-    "kokudaka": 720,
-    "town": 600,
-    "pop": 86000,
+    "kokudaka": 740,
+    "town": 620,
+    "pop": 88000,
     "flood": 78,
-    "loyalty": 85,
+    "loyalty": 86,
     "culture": 82,
     "max_cul": 110,
-    "defense": 250,
-    "max_def": 320,
+    "defense": 260,
+    "max_def": 330,
     "fort": 2,
     "b_map": "river",
-    "gold": 2400,
-    "rice": 4500,
-    "ash": 500,
-    "cav": 200,
-    "gun": 300,
-    "drg": 100,
-    "tr": 82,
-    "ar": 82,
+    "gold": 2600,
+    "rice": 4800,
+    "ash": 560,
+    "cav": 240,
+    "gun": 340,
+    "drg": 120,
+    "tr": 84,
+    "ar": 84,
     "mine": 0,
     "port": 2,
     "officers": [
@@ -2611,50 +4535,120 @@ export const INITIAL_PROVINCES = {
       "佐久間信盛",
       "森可成",
       "織田信行",
-      "村井貞勝"
+      "村井貞勝",
+      "織田信忠",
+      "森蘭丸",
+      "森長可",
+      "河尻秀隆",
+      "蜂須賀小六",
+      "前野長康",
+      "可児才蔵",
+      "平手政秀",
+      "簗田政綱",
+      "濃姫",
+      "お市の方"
     ],
     "ronin": [
       "前田慶次",
       "加藤清正",
       "福島正則"
     ],
+    "lord": "織田信長",
+    "control": 68,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "smith",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      244,
-      344
+      493,
+      674
     ],
     "poly": [
       [
-        206,
-        326
+        426,
+        646
       ],
       [
-        265,
-        300
+        422,
+        668
       ],
       [
-        282,
-        334
+        464,
+        692
       ],
       [
-        266,
-        374
+        490,
+        692
       ],
       [
-        248,
-        398
+        486,
+        744
       ],
       [
-        228,
-        368
+        502,
+        760
       ],
       [
-        204,
-        368
+        514,
+        762
+      ],
+      [
+        534,
+        738
+      ],
+      [
+        524,
+        696
+      ],
+      [
+        552,
+        648
+      ],
+      [
+        534,
+        636
+      ],
+      [
+        468,
+        632
       ]
     ]
   },
   "10": {
     "name": "三河",
+    "castle": "岡崎城",
     "owner": "松平",
     "daimyo": "松平広忠",
     "adj": [
@@ -2694,48 +4688,106 @@ export const INITIAL_PROVINCES = {
       "鳥居元忠",
       "大久保忠世",
       "石川数正",
-      "渡辺守綱"
+      "渡辺守綱",
+      "大久保忠教",
+      "小松姫"
     ],
     "ronin": [
       "本多正信"
     ],
+    "lord": "松平広忠",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      312,
-      338
+      568,
+      713
     ],
     "poly": [
       [
-        265,
-        300
+        636,
+        638
       ],
       [
-        305,
-        275
+        610,
+        624
       ],
       [
-        344,
-        300
+        554,
+        646
       ],
       [
-        346,
-        380
+        524,
+        702
       ],
       [
-        288,
-        392
+        536,
+        736
       ],
       [
-        266,
-        374
+        566,
+        742
       ],
       [
-        282,
-        334
+        576,
+        758
+      ],
+      [
+        544,
+        770
+      ],
+      [
+        528,
+        788
+      ],
+      [
+        622,
+        766
+      ],
+      [
+        614,
+        734
+      ],
+      [
+        636,
+        704
       ]
     ]
   },
   "11": {
     "name": "遠江",
+    "castle": "浜松城",
     "owner": "今川",
     "daimyo": "今川義元",
     "adj": [
@@ -2769,48 +4821,103 @@ export const INITIAL_PROVINCES = {
       "鵜殿長照",
       "井伊直盛",
       "飯尾連龍",
-      "天野景貫"
+      "天野景貫",
+      "井伊直虎"
     ],
     "ronin": [],
+    "lord": "朝比奈泰朝",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      378,
-      348
+      672,
+      732
     ],
     "poly": [
       [
-        344,
-        300
+        638,
+        638
       ],
       [
-        390,
-        290
+        638,
+        704
       ],
       [
-        410,
-        296
+        616,
+        734
       ],
       [
-        412,
-        376
+        622,
+        764
       ],
       [
-        382,
-        398
+        690,
+        770
       ],
       [
-        346,
-        380
+        734,
+        784
+      ],
+      [
+        750,
+        778
+      ],
+      [
+        764,
+        750
+      ],
+      [
+        726,
+        688
+      ],
+      [
+        726,
+        642
+      ],
+      [
+        686,
+        634
       ]
     ]
   },
   "12": {
     "name": "加賀",
+    "castle": "尾山御坊",
     "owner": "本願寺",
     "daimyo": "本願寺顕如",
     "adj": [
       7,
-      8,
-      13
+      13,
+      21,
+      22
     ],
     "kokudaka": 580,
     "town": 400,
@@ -2843,49 +4950,92 @@ export const INITIAL_PROVINCES = {
       "宇津呂丹後"
     ],
     "ronin": [],
+    "lord": "下間頼照",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      244,
-      120
+      460,
+      412
     ],
     "poly": [
       [
-        202,
-        120
+        544,
+        434
       ],
       [
-        230,
-        82
+        522,
+        360
       ],
       [
-        268,
-        96
+        488,
+        370
       ],
       [
-        288,
-        144
+        462,
+        364
       ],
       [
-        254,
-        185
+        428,
+        412
       ],
       [
-        248,
-        144
+        392,
+        442
+      ],
+      [
+        426,
+        486
+      ],
+      [
+        490,
+        494
       ]
     ]
   },
   "13": {
     "name": "能登",
+    "castle": "七尾城",
     "owner": "畠山",
     "daimyo": "畠山義総",
     "adj": [
       12,
-      15,
-      20
+      21
     ],
-    "kokudaka": 460,
-    "town": 360,
-    "pop": 54000,
+    "kokudaka": 440,
+    "town": 350,
+    "pop": 50000,
     "flood": 72,
     "loyalty": 80,
     "culture": 74,
@@ -2896,9 +5046,9 @@ export const INITIAL_PROVINCES = {
     "b_map": "coast",
     "gold": 1400,
     "rice": 2600,
-    "ash": 460,
-    "cav": 160,
-    "gun": 170,
+    "ash": 440,
+    "cav": 150,
+    "gun": 160,
     "drg": 60,
     "tr": 82,
     "ar": 78,
@@ -2909,52 +5059,107 @@ export const INITIAL_PROVINCES = {
       "遊佐続光",
       "温井総貞",
       "長続連",
-      "神保長職",
-      "椎名康胤",
       "三宅総広"
     ],
     "ronin": [],
+    "lord": "畠山義総",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      272,
-      58
+      516,
+      292
     ],
     "poly": [
       [
-        230,
-        82
+        560,
+        214
       ],
       [
-        240,
-        24
+        500,
+        238
       ],
       [
-        284,
-        18
+        464,
+        264
       ],
       [
-        290,
-        64
+        460,
+        288
       ],
       [
-        336,
-        86
+        470,
+        320
       ],
       [
-        326,
-        146
+        464,
+        362
       ],
       [
-        288,
-        144
+        488,
+        368
       ],
       [
-        268,
-        96
+        524,
+        360
+      ],
+      [
+        528,
+        314
+      ],
+      [
+        512,
+        308
+      ],
+      [
+        510,
+        300
+      ],
+      [
+        578,
+        242
+      ],
+      [
+        586,
+        220
+      ],
+      [
+        580,
+        214
       ]
     ]
   },
   "14": {
     "name": "南信濃",
+    "castle": "高遠城",
     "owner": "武田",
     "daimyo": "武田晴信",
     "adj": [
@@ -2963,7 +5168,8 @@ export const INITIAL_PROVINCES = {
       11,
       15,
       16,
-      17
+      17,
+      22
     ],
     "kokudaka": 500,
     "town": 300,
@@ -2992,51 +5198,105 @@ export const INITIAL_PROVINCES = {
       "秋山信友",
       "穴山信君",
       "保科正俊",
-      "木曾義康"
+      "木曾義康",
+      "武田勝頼"
     ],
     "ronin": [],
+    "lord": "山県昌景",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 2
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      358,
-      252
+      702,
+      568
     ],
     "poly": [
       [
-        324,
-        218
+        794,
+        518
       ],
       [
-        394,
-        206
+        730,
+        466
       ],
       [
-        406,
-        245
+        662,
+        496
       ],
       [
-        390,
-        290
+        638,
+        496
       ],
       [
-        344,
-        300
+        608,
+        556
       ],
       [
-        305,
-        275
+        610,
+        622
+      ],
+      [
+        634,
+        636
+      ],
+      [
+        686,
+        632
+      ],
+      [
+        732,
+        638
+      ],
+      [
+        740,
+        626
+      ],
+      [
+        748,
+        566
       ]
     ]
   },
   "15": {
     "name": "北信濃",
+    "castle": "海津城",
     "owner": "武田",
     "daimyo": "武田晴信",
     "adj": [
-      8,
-      13,
       14,
       17,
       19,
-      20
+      20,
+      21,
+      22
     ],
     "kokudaka": 540,
     "town": 320,
@@ -3065,48 +5325,100 @@ export const INITIAL_PROVINCES = {
       "小山田信茂",
       "村上義清",
       "小笠原長時",
-      "真田信綱"
+      "真田信綱",
+      "真田信之",
+      "出浦盛清"
     ],
     "ronin": [
-      "真田昌幸"
+      "真田昌幸",
+      "真田幸村"
+    ],
+    "lord": "高坂昌信",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 2
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "center": [
-      375,
-      154
+      738,
+      412
     ],
     "poly": [
       [
-        326,
-        146
+        654,
+        344
       ],
       [
-        336,
-        86
+        648,
+        432
       ],
       [
-        384,
-        86
+        638,
+        494
       ],
       [
-        432,
-        130
+        658,
+        496
       ],
       [
-        425,
-        198
+        730,
+        464
       ],
       [
-        394,
-        206
+        794,
+        516
       ],
       [
-        324,
-        218
+        850,
+        502
+      ],
+      [
+        844,
+        468
+      ],
+      [
+        792,
+        396
+      ],
+      [
+        792,
+        352
+      ],
+      [
+        696,
+        308
       ]
     ]
   },
   "16": {
     "name": "駿河",
+    "castle": "駿府城",
     "owner": "今川",
     "daimyo": "今川義元",
     "adj": [
@@ -3146,47 +5458,127 @@ export const INITIAL_PROVINCES = {
       "瀬名氏俊"
     ],
     "ronin": [],
+    "lord": "今川義元",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      448,
-      338
+      787,
+      694
     ],
     "poly": [
       [
-        410,
-        296
+        730,
+        640
       ],
       [
-        450,
-        292
+        728,
+        688
       ],
       [
-        492,
-        308
+        764,
+        748
       ],
       [
-        486,
-        392
+        796,
+        696
       ],
       [
-        456,
-        385
+        826,
+        674
       ],
       [
-        460,
-        346
+        854,
+        676
       ],
       [
-        434,
-        334
+        864,
+        684
       ],
       [
-        412,
-        376
+        840,
+        728
+      ],
+      [
+        844,
+        760
+      ],
+      [
+        858,
+        780
+      ],
+      [
+        870,
+        780
+      ],
+      [
+        900,
+        746
+      ],
+      [
+        916,
+        696
+      ],
+      [
+        886,
+        678
+      ],
+      [
+        872,
+        638
+      ],
+      [
+        844,
+        626
+      ],
+      [
+        826,
+        626
+      ],
+      [
+        788,
+        640
+      ],
+      [
+        746,
+        634
       ]
     ]
   },
   "17": {
     "name": "甲斐",
+    "castle": "躑躅ヶ崎館",
     "owner": "武田",
     "daimyo": "武田晴信",
     "adj": [
@@ -3194,7 +5586,8 @@ export const INITIAL_PROVINCES = {
       15,
       16,
       18,
-      19
+      19,
+      26
     ],
     "kokudaka": 650,
     "town": 500,
@@ -3231,61 +5624,104 @@ export const INITIAL_PROVINCES = {
       "小幡憲重"
     ],
     "ronin": [],
+    "lord": "武田晴信",
+    "control": 76,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 2
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      448,
-      248
+      820,
+      578
     ],
     "poly": [
       [
-        394,
-        206
+        892,
+        514
       ],
       [
-        425,
-        198
+        850,
+        504
       ],
       [
-        486,
-        210
+        796,
+        518
       ],
       [
-        495,
-        270
+        748,
+        570
       ],
       [
-        492,
-        308
+        740,
+        632
       ],
       [
-        450,
-        292
+        788,
+        638
       ],
       [
-        410,
-        296
+        814,
+        626
       ],
       [
-        390,
-        290
+        844,
+        624
       ],
       [
-        406,
-        245
+        874,
+        638
+      ],
+      [
+        908,
+        600
       ]
     ]
   },
   "18": {
     "name": "相模",
+    "castle": "小田原城",
     "owner": "北条",
     "daimyo": "北条氏康",
     "adj": [
       16,
       17,
-      19
+      26
     ],
-    "kokudaka": 820,
-    "town": 580,
-    "pop": 98000,
+    "kokudaka": 780,
+    "town": 560,
+    "pop": 92000,
     "flood": 92,
     "loyalty": 94,
     "culture": 82,
@@ -3296,10 +5732,10 @@ export const INITIAL_PROVINCES = {
     "b_map": "coast",
     "gold": 3800,
     "rice": 6800,
-    "ash": 900,
-    "cav": 560,
-    "gun": 400,
-    "drg": 220,
+    "ash": 850,
+    "cav": 520,
+    "gun": 380,
+    "drg": 200,
     "tr": 96,
     "ar": 94,
     "mine": 0,
@@ -3311,78 +5747,121 @@ export const INITIAL_PROVINCES = {
       "松田憲秀",
       "笠原康勝",
       "北条氏政",
-      "北条氏照",
-      "北条氏邦",
       "北条氏規",
       "大道寺政繁",
       "風魔小太郎",
-      "成田長泰"
+      "北条氏直",
+      "多目元忠"
     ],
     "ronin": [],
+    "lord": "北条氏康",
+    "control": 76,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 2
+      },
+      {
+        "type": "nanban",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      555,
-      290
+      934,
+      624
     ],
     "poly": [
       [
-        486,
-        210
+        962,
+        578
       ],
       [
-        565,
-        204
+        908,
+        580
       ],
       [
-        638,
-        228
+        892,
+        514
       ],
       [
-        648,
-        336
+        910,
+        600
       ],
       [
-        605,
-        394
+        876,
+        638
       ],
       [
-        572,
-        365
+        890,
+        680
       ],
       [
-        585,
-        322
+        916,
+        694
       ],
       [
-        548,
-        326
+        918,
+        658
       ],
       [
-        545,
-        362
+        948,
+        644
       ],
       [
-        492,
-        352
+        990,
+        650
       ],
       [
-        492,
-        308
+        1006,
+        678
       ],
       [
-        495,
-        270
+        1018,
+        664
+      ],
+      [
+        1006,
+        616
       ]
     ]
   },
   "19": {
     "name": "上野",
+    "castle": "箕輪城",
     "owner": "長野",
     "daimyo": "長野業正",
     "adj": [
       15,
       17,
-      18,
-      20
+      20,
+      26,
+      28
     ],
     "kokudaka": 580,
     "town": 360,
@@ -3415,49 +5894,99 @@ export const INITIAL_PROVINCES = {
       "疋田景兼"
     ],
     "ronin": [],
+    "lord": "長野業正",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      518,
-      166
+      898,
+      431
     ],
     "poly": [
       [
-        432,
-        130
+        958,
+        276
       ],
       [
-        508,
-        115
+        854,
+        320
       ],
       [
-        592,
-        136
+        846,
+        318
       ],
       [
-        638,
-        228
+        796,
+        354
       ],
       [
-        565,
-        204
+        794,
+        396
       ],
       [
-        486,
-        210
+        846,
+        468
       ],
       [
-        425,
-        198
+        854,
+        504
+      ],
+      [
+        884,
+        510
+      ],
+      [
+        954,
+        492
+      ],
+      [
+        1036,
+        468
+      ],
+      [
+        1036,
+        412
       ]
     ]
   },
   "20": {
     "name": "越後",
+    "castle": "春日山城",
     "owner": "長尾",
     "daimyo": "長尾景虎",
     "adj": [
-      13,
       15,
-      19
+      19,
+      21,
+      28
     ],
     "kokudaka": 980,
     "town": 580,
@@ -3492,51 +6021,1035 @@ export const INITIAL_PROVINCES = {
       "色部勝長",
       "中条藤資",
       "甘粕景持",
-      "鬼小島弥太郎"
+      "鬼小島弥太郎",
+      "上杉景勝",
+      "甘粕景継",
+      "水原親憲"
     ],
     "ronin": [
       "直江兼続"
     ],
+    "lord": "長尾景虎",
+    "control": 76,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 2
+      },
+      {
+        "type": "ranch",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 2
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
     "center": [
-      488,
-      70
+      827,
+      249
     ],
     "poly": [
       [
-        336,
-        86
+        1070,
+        0
       ],
       [
-        412,
-        55
+        996,
+        0
       ],
       [
-        498,
-        16
+        960,
+        84
       ],
       [
-        574,
-        14
+        882,
+        154
       ],
       [
-        592,
-        80
+        828,
+        224
       ],
       [
-        592,
-        136
+        790,
+        260
       ],
       [
-        508,
-        115
+        696,
+        306
       ],
       [
-        432,
-        130
+        654,
+        318
       ],
       [
-        384,
-        86
+        654,
+        344
+      ],
+      [
+        796,
+        352
+      ],
+      [
+        844,
+        318
+      ],
+      [
+        958,
+        274
+      ],
+      [
+        966,
+        250
+      ],
+      [
+        1020,
+        202
+      ],
+      [
+        1030,
+        168
+      ],
+      [
+        1074,
+        124
+      ]
+    ]
+  },
+  "21": {
+    "name": "越中",
+    "castle": "富山城",
+    "owner": "神保",
+    "daimyo": "神保長職",
+    "adj": [
+      12,
+      13,
+      15,
+      20,
+      22
+    ],
+    "kokudaka": 560,
+    "town": 410,
+    "pop": 64000,
+    "flood": 74,
+    "loyalty": 82,
+    "culture": 68,
+    "max_cul": 100,
+    "defense": 240,
+    "max_def": 310,
+    "fort": 2,
+    "b_map": "river",
+    "gold": 1700,
+    "rice": 3400,
+    "ash": 540,
+    "cav": 220,
+    "gun": 210,
+    "drg": 90,
+    "tr": 85,
+    "ar": 83,
+    "mine": 1,
+    "port": 1,
+    "officers": [
+      "神保長職",
+      "椎名康胤",
+      "小島職鎮",
+      "寺島職定",
+      "神保覚広",
+      "神保氏張",
+      "土肥政繁",
+      "唐人親広"
+    ],
+    "ronin": [],
+    "lord": "神保長職",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      592,
+      386
+    ],
+    "poly": [
+      [
+        652,
+        318
+      ],
+      [
+        582,
+        360
+      ],
+      [
+        554,
+        368
+      ],
+      [
+        526,
+        362
+      ],
+      [
+        546,
+        434
+      ],
+      [
+        646,
+        434
+      ],
+      [
+        652,
+        362
+      ]
+    ]
+  },
+  "22": {
+    "name": "飛騨",
+    "castle": "高山城",
+    "owner": "姉小路",
+    "daimyo": "姉小路良頼",
+    "adj": [
+      7,
+      8,
+      12,
+      14,
+      15,
+      21
+    ],
+    "kokudaka": 380,
+    "town": 310,
+    "pop": 44000,
+    "flood": 72,
+    "loyalty": 86,
+    "culture": 70,
+    "max_cul": 100,
+    "defense": 250,
+    "max_def": 320,
+    "fort": 3,
+    "b_map": "mountain",
+    "gold": 1400,
+    "rice": 2400,
+    "ash": 440,
+    "cav": 160,
+    "gun": 180,
+    "drg": 70,
+    "tr": 86,
+    "ar": 82,
+    "mine": 2,
+    "port": 0,
+    "officers": [
+      "姉小路良頼",
+      "姉小路頼綱",
+      "三木直頼",
+      "広瀬宗域",
+      "江馬輝盛",
+      "江馬時盛",
+      "内ヶ島氏理",
+      "塩屋秋貞"
+    ],
+    "ronin": [],
+    "lord": "姉小路良頼",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      566,
+      492
+    ],
+    "poly": [
+      [
+        644,
+        436
+      ],
+      [
+        546,
+        436
+      ],
+      [
+        492,
+        496
+      ],
+      [
+        492,
+        532
+      ],
+      [
+        522,
+        546
+      ],
+      [
+        606,
+        554
+      ],
+      [
+        636,
+        496
+      ]
+    ]
+  },
+  "23": {
+    "name": "紀伊",
+    "castle": "雑賀城",
+    "owner": "雑賀",
+    "daimyo": "鈴木佐大夫",
+    "adj": [
+      3,
+      6,
+      24
+    ],
+    "kokudaka": 440,
+    "town": 420,
+    "pop": 56000,
+    "flood": 76,
+    "loyalty": 94,
+    "culture": 74,
+    "max_cul": 100,
+    "defense": 260,
+    "max_def": 330,
+    "fort": 3,
+    "b_map": "coast",
+    "gold": 2100,
+    "rice": 3000,
+    "ash": 480,
+    "cav": 110,
+    "gun": 540,
+    "drg": 180,
+    "tr": 95,
+    "ar": 94,
+    "mine": 0,
+    "port": 2,
+    "officers": [
+      "鈴木佐大夫",
+      "雑賀孫市",
+      "鈴木重朝",
+      "土橋守重",
+      "岡吉正",
+      "的場源四郎",
+      "杉ノ坊明算",
+      "津田算長",
+      "湯川直光"
+    ],
+    "ronin": [],
+    "lord": "鈴木佐大夫",
+    "control": 74,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "smith",
+        "lv": 2
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      248,
+      916
+    ],
+    "poly": [
+      [
+        362,
+        838
+      ],
+      [
+        280,
+        816
+      ],
+      [
+        256,
+        848
+      ],
+      [
+        174,
+        858
+      ],
+      [
+        178,
+        902
+      ],
+      [
+        228,
+        962
+      ],
+      [
+        286,
+        986
+      ],
+      [
+        344,
+        922
+      ],
+      [
+        388,
+        876
+      ]
+    ]
+  },
+  "24": {
+    "name": "大和",
+    "castle": "筒井城",
+    "owner": "筒井",
+    "daimyo": "筒井順慶",
+    "adj": [
+      1,
+      2,
+      3,
+      4,
+      6,
+      23
+    ],
+    "kokudaka": 540,
+    "town": 460,
+    "pop": 68000,
+    "flood": 80,
+    "loyalty": 84,
+    "culture": 88,
+    "max_cul": 110,
+    "defense": 230,
+    "max_def": 290,
+    "fort": 2,
+    "b_map": "plain",
+    "gold": 1800,
+    "rice": 3100,
+    "ash": 500,
+    "cav": 190,
+    "gun": 230,
+    "drg": 90,
+    "tr": 86,
+    "ar": 84,
+    "mine": 0,
+    "port": 0,
+    "officers": [
+      "筒井順慶",
+      "島左近",
+      "松倉重信",
+      "森好之",
+      "箸尾為綱",
+      "十市遠勝",
+      "柳生宗厳",
+      "宝蔵院胤栄"
+    ],
+    "ronin": [],
+    "lord": "筒井順慶",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "temple",
+        "lv": 2
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      306,
+      788
+    ],
+    "poly": [
+      [
+        320,
+        740
+      ],
+      [
+        278,
+        750
+      ],
+      [
+        274,
+        772
+      ],
+      [
+        280,
+        814
+      ],
+      [
+        362,
+        836
+      ],
+      [
+        362,
+        798
+      ],
+      [
+        342,
+        788
+      ]
+    ]
+  },
+  "25": {
+    "name": "若狭",
+    "castle": "後瀬山城",
+    "owner": "若狭武田",
+    "daimyo": "武田信豊",
+    "adj": [
+      2,
+      5,
+      7
+    ],
+    "kokudaka": 360,
+    "town": 380,
+    "pop": 42000,
+    "flood": 78,
+    "loyalty": 82,
+    "culture": 76,
+    "max_cul": 100,
+    "defense": 210,
+    "max_def": 270,
+    "fort": 2,
+    "b_map": "coast",
+    "gold": 1400,
+    "rice": 2200,
+    "ash": 420,
+    "cav": 150,
+    "gun": 170,
+    "drg": 60,
+    "tr": 84,
+    "ar": 82,
+    "mine": 0,
+    "port": 2,
+    "officers": [
+      "武田信豊",
+      "武田義統",
+      "武田元明",
+      "逸見昌経",
+      "粟屋勝久",
+      "熊谷直之"
+    ],
+    "ronin": [],
+    "lord": "武田信豊",
+    "control": 70,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "temple",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      296,
+      572
+    ],
+    "poly": [
+      [
+        346,
+        558
+      ],
+      [
+        334,
+        526
+      ],
+      [
+        284,
+        552
+      ],
+      [
+        250,
+        602
+      ],
+      [
+        282,
+        592
+      ],
+      [
+        312,
+        582
+      ],
+      [
+        342,
+        592
+      ]
+    ]
+  },
+  "26": {
+    "name": "武蔵",
+    "castle": "川越城",
+    "owner": "北条",
+    "daimyo": "北条氏康",
+    "adj": [
+      17,
+      18,
+      19,
+      27,
+      28
+    ],
+    "kokudaka": 760,
+    "town": 520,
+    "pop": 88000,
+    "flood": 82,
+    "loyalty": 86,
+    "culture": 72,
+    "max_cul": 105,
+    "defense": 310,
+    "max_def": 380,
+    "fort": 3,
+    "b_map": "plain",
+    "gold": 2800,
+    "rice": 5200,
+    "ash": 760,
+    "cav": 480,
+    "gun": 300,
+    "drg": 160,
+    "tr": 92,
+    "ar": 90,
+    "mine": 0,
+    "port": 1,
+    "officers": [
+      "北条氏照",
+      "北条氏邦",
+      "太田資正",
+      "太田氏資",
+      "遠山綱景",
+      "富永直勝",
+      "上田朝直",
+      "千葉胤富",
+      "成田長泰",
+      "甲斐姫"
+    ],
+    "ronin": [],
+    "lord": "北条氏照",
+    "control": 72,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      1016,
+      532
+    ],
+    "poly": [
+      [
+        1064,
+        474
+      ],
+      [
+        954,
+        494
+      ],
+      [
+        894,
+        514
+      ],
+      [
+        910,
+        578
+      ],
+      [
+        964,
+        576
+      ],
+      [
+        1008,
+        614
+      ],
+      [
+        1058,
+        568
+      ],
+      [
+        1082,
+        520
+      ]
+    ]
+  },
+  "27": {
+    "name": "上総安房",
+    "castle": "久留里城",
+    "owner": "里見",
+    "daimyo": "里見義堯",
+    "adj": [
+      26,
+      28
+    ],
+    "kokudaka": 520,
+    "town": 420,
+    "pop": 62000,
+    "flood": 78,
+    "loyalty": 90,
+    "culture": 68,
+    "max_cul": 100,
+    "defense": 260,
+    "max_def": 330,
+    "fort": 2,
+    "b_map": "coast",
+    "gold": 1900,
+    "rice": 3600,
+    "ash": 560,
+    "cav": 280,
+    "gun": 220,
+    "drg": 100,
+    "tr": 90,
+    "ar": 86,
+    "mine": 0,
+    "port": 2,
+    "officers": [
+      "里見義堯",
+      "里見義弘",
+      "正木時茂",
+      "正木時忠",
+      "正木憲時",
+      "酒井胤治"
+    ],
+    "ronin": [],
+    "lord": "里見義堯",
+    "control": 74,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 1
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      1132,
+      638
+    ],
+    "poly": [
+      [
+        1174,
+        566
+      ],
+      [
+        1084,
+        552
+      ],
+      [
+        1062,
+        572
+      ],
+      [
+        1088,
+        628
+      ],
+      [
+        1072,
+        686
+      ],
+      [
+        1114,
+        702
+      ],
+      [
+        1156,
+        652
+      ]
+    ]
+  },
+  "28": {
+    "name": "常陸",
+    "castle": "太田城",
+    "owner": "佐竹",
+    "daimyo": "佐竹義昭",
+    "adj": [
+      19,
+      20,
+      26,
+      27
+    ],
+    "kokudaka": 680,
+    "town": 440,
+    "pop": 78000,
+    "flood": 80,
+    "loyalty": 90,
+    "culture": 68,
+    "max_cul": 100,
+    "defense": 280,
+    "max_def": 350,
+    "fort": 3,
+    "b_map": "plain",
+    "gold": 2400,
+    "rice": 4600,
+    "ash": 680,
+    "cav": 420,
+    "gun": 280,
+    "drg": 140,
+    "tr": 91,
+    "ar": 88,
+    "mine": 2,
+    "port": 1,
+    "officers": [
+      "佐竹義昭",
+      "佐竹義重",
+      "真壁氏幹",
+      "江戸重通",
+      "小野崎義昌",
+      "小貫頼久"
+    ],
+    "ronin": [
+      "立花道雪",
+      "立花宗茂",
+      "高橋紹運"
+    ],
+    "lord": "佐竹義昭",
+    "control": 74,
+    "townGrid": [
+      null,
+      null,
+      null,
+      null,
+      {
+        "type": "paddy",
+        "lv": 2
+      },
+      {
+        "type": "town",
+        "lv": 1
+      },
+      {
+        "type": "ranch",
+        "lv": 1
+      },
+      null,
+      {
+        "type": "smith",
+        "lv": 1
+      },
+      {
+        "type": "barracks",
+        "lv": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "center": [
+      1136,
+      464
+    ],
+    "poly": [
+      [
+        1196,
+        362
+      ],
+      [
+        1076,
+        368
+      ],
+      [
+        1038,
+        412
+      ],
+      [
+        1038,
+        468
+      ],
+      [
+        1066,
+        474
+      ],
+      [
+        1084,
+        550
+      ],
+      [
+        1176,
+        564
+      ],
+      [
+        1214,
+        534
+      ],
+      [
+        1182,
+        474
       ]
     ]
   }
@@ -3670,24 +7183,87 @@ export const INITIAL_DAIMYO_STATS = {
     "統率": 95,
     "武勇": 91,
     "政道": 88
+  },
+  "神保": {
+    "名前": "神保長職",
+    "Lv": 2,
+    "exp": 0,
+    "統率": 84,
+    "武勇": 82,
+    "政道": 82
+  },
+  "姉小路": {
+    "名前": "姉小路良頼",
+    "Lv": 2,
+    "exp": 0,
+    "統率": 84,
+    "武勇": 78,
+    "政道": 88
+  },
+  "雑賀": {
+    "名前": "鈴木佐大夫",
+    "Lv": 3,
+    "exp": 0,
+    "統率": 89,
+    "武勇": 92,
+    "政道": 78
+  },
+  "筒井": {
+    "名前": "筒井順慶",
+    "Lv": 2,
+    "exp": 0,
+    "統率": 84,
+    "武勇": 78,
+    "政道": 86
+  },
+  "若狭武田": {
+    "名前": "武田信豊",
+    "Lv": 2,
+    "exp": 0,
+    "統率": 83,
+    "武勇": 81,
+    "政道": 82
+  },
+  "里見": {
+    "名前": "里見義堯",
+    "Lv": 3,
+    "exp": 0,
+    "統率": 92,
+    "武勇": 86,
+    "政道": 90
+  },
+  "佐竹": {
+    "名前": "佐竹義昭",
+    "Lv": 3,
+    "exp": 0,
+    "統率": 89,
+    "武勇": 84,
+    "政道": 90
   }
 };
 
 export const COLOR_MAP = {
-  "織田": "#64B5F6",
-  "本願寺": "#BA68C8",
-  "斎藤": "#A1887F",
-  "武田": "#E57373",
-  "長尾": "#9575CD",
-  "北条": "#FFF176",
-  "今川": "#FFB74D",
-  "松平": "#81C784",
-  "朝倉": "#4DD0E1",
-  "浅井": "#F06292",
-  "北畠": "#FF8A65",
-  "足利": "#90A4AE",
-  "畠山": "#7986CB",
-  "百地": "#8D6E63",
-  "商人": "#DCE775",
-  "長野": "#AED581"
+  "織田": "#2196F3",
+  "本願寺": "#AB47BC",
+  "斎藤": "#8D6E63",
+  "武田": "#E53935",
+  "長尾": "#7E57C2",
+  "北条": "#FBC02D",
+  "今川": "#FB8C00",
+  "松平": "#43A047",
+  "朝倉": "#00ACC1",
+  "浅井": "#EC407A",
+  "北畠": "#FF7043",
+  "足利": "#78909C",
+  "畠山": "#5C6BC0",
+  "百地": "#6D4C41",
+  "商人": "#C0CA33",
+  "長野": "#9CCC65",
+  "神保": "#26A69A",
+  "姉小路": "#8D6E63",
+  "雑賀": "#D84315",
+  "筒井": "#7CB342",
+  "若狭武田": "#EF5350",
+  "里見": "#29B6F6",
+  "佐竹": "#FFA726"
 };
